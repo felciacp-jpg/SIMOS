@@ -200,7 +200,20 @@ function firebaseDb(config){
  const auth=app.auth(),store=app.firestore();
  const emailFor=u=>'user-'+btoa(u).replace(/=+$/,'')+'@simos.invalid';
  return{cloud:true,auth,store,
-  login:(u,p)=>auth.signInWithEmailAndPassword(emailFor(u),p),
+  login:async(u,p)=>{
+   const candidates=[];
+   if(u.includes('@'))candidates.push(u);
+   else{
+    candidates.push(emailFor(u));
+    candidates.push(u+'@simos.invalid');
+    candidates.push(u+'@'+(auth.config?.authDomain||config.authDomain));
+   }
+   let lastError;
+   for(const email of [...new Set(candidates)]){
+    try{return await auth.signInWithEmailAndPassword(email,p)}catch(e){lastError=e}
+   }
+   throw lastError;
+  },
   logout:()=>auth.signOut(),
   changePassword:async p=>{if(!auth.currentUser)throw new Error('Tidak ada sesi aktif.');await auth.currentUser.updatePassword(p);await store.collection('accounts').doc(auth.currentUser.uid).update({mustChange:false})},
   onAuthStateChanged:cb=>auth.onAuthStateChanged(cb),
