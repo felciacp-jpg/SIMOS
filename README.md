@@ -1,19 +1,23 @@
 # SIMOS
 Sistem Informasi Manajemen OSIS
 
-## Menjalankan
+## Login dan sinkronisasi online
 
-Buka `index.html` melalui server web atau GitHub Pages. Jangan membuka halaman lama dari nama file terdahulu.
+SIMOS menyediakan akun username/password tanpa Google atau Firebase. Backend Cloudflare Workers + D1 menyimpan akun dan data agar tersedia lintas perangkat. Sinkronisasi online aktif setelah backend dibuat dan URL Worker dimasukkan ke `simos-api-config.js`.
 
-Tanpa konfigurasi Firebase, aplikasi memakai penyimpanan lokal browser. Untuk sinkronisasi otomatis lintas perangkat:
+### Menyiapkan backend Cloudflare
 
-1. Buat proyek Firebase dan aktifkan **Authentication → Email/Password** serta **Cloud Firestore**.
-2. Terbitkan aturan keamanan dari `firestore.rules` ke Firestore.
-3. Daftarkan aplikasi web Firebase, lalu salin `apiKey`, `authDomain`, `projectId`, dan `appId` ke `firebase-config.js`.
-4. Buat akun awal di Firebase Authentication dengan email `user-YWRtaW4@simos.invalid` dan password awal pilihan Anda.
-5. Di Firestore, buat dokumen `accounts/{UID akun}` dengan field `username: "admin"`, `name: "Administrator"`, `jabatan: "Pengurus BPH"`, `role: "admin"`, `divisi: ""`, dan `mustChange: false`.
-6. Buka kembali situs SIMOS dan masuk dengan username `admin` serta password yang dibuat.
+1. Masuk ke Cloudflare Dashboard dan buka **Workers & Pages**.
+2. Buat database D1 bernama `simos-db`.
+3. Buat Worker bernama `simos-api`, tempel isi `worker.js`, lalu deploy.
+4. Di pengaturan Worker, tambahkan D1 binding dengan nama `DB` dan pilih database `simos-db`.
+5. Buka database D1 → **Console**, tempel seluruh isi `schema.sql`, lalu jalankan.
+6. Di Worker → **Settings → Variables and Secrets**, tambahkan:
+   - `APP_ORIGIN`: `https://felciacp-jpg.github.io`
+   - `INITIAL_ADMIN_CODE`: kode rahasia kuat yang hanya dipakai untuk membuat akun admin pertama.
+7. Salin alamat Worker (`https://...workers.dev`) ke `SIMOS_API_URL` di `simos-api-config.js`, lalu commit perubahan ke GitHub agar GitHub Pages menerbitkannya.
+8. Di SIMOS pilih **Buat akun baru**. Buat akun pertama dan masukkan `INITIAL_ADMIN_CODE`; akun pertama menjadi admin. Pendaftaran berikutnya hanya membuat akun anggota. Admin bisa memberi hak Admin BPH melalui **Pengaturan → Manajemen akun → Buat akun**.
 
-Sesudah aktif, perubahan data disimpan di Firestore dan diperbarui realtime di perangkat lain. Admin BPH dapat membuat akun di **Pengaturan → Manajemen akun → Buat akun**. Pilih hak akses **Admin BPH** atau **Anggota**; admin baru diminta mengganti password saat pertama masuk. `firebase-config.js` hanya berisi konfigurasi web publik, bukan kunci server. Jangan pernah menaruh service-account key di situs.
+Jangan pernah menaruh `INITIAL_ADMIN_CODE` di file website. Isi hanya sebagai Secret Worker. Password di-hash sebelum disimpan, token sesi berlaku 30 hari, dan API hanya menerima permintaan dari situs SIMOS.
 
-Data yang sudah tersimpan lokal di perangkat lama tidak otomatis dipindah ke Firebase; ekspor atau masukkan kembali data tersebut setelah Firebase disiapkan.
+Akun/data lama yang hanya tersimpan di localStorage perangkat tidak berpindah otomatis ke D1. Mode lokal tetap tersedia sampai Worker terpasang, tetapi akun/data lokal tidak tersinkron.

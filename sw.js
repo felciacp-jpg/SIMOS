@@ -1,5 +1,5 @@
-const CACHE='simos-v2';
-const ASSETS=['./','./index.html','./manifest.json','./icon.svg','./firebase-config.js'];
+const CACHE='simos-v3';
+const ASSETS=['./','./index.html','./manifest.json','./icon.svg','./simos-api-config.js'];
 
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)));

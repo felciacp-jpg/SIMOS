@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
 <link rel="manifest" href="./manifest.json">
-<script src="./firebase-config.js"></script>
+<script src="./simos-api-config.js"></script>
 <meta name="claude:search" content="SIMOS adalah sistem informasi manajemen OSIS SMAI Cikal Harapan 1 BSD. Pengurus BPH login untuk mencatat kas dan tagihan anggota, event, proposal dan notulen, program kerja per divisi dengan pengingat H-7, rapat dan daftar hadir, tugas, inventaris, dan laporan. Tampilan bergaya aplikasi iOS.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -143,9 +143,17 @@ const hs=async(u,p)=>{
  for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}
  return ('fallback-'+(h>>>0).toString(16)).padStart(16,'0');
 };
-function authView(){authShown=1;$('#app').innerHTML='<div class="auth"><div class="logo">SM</div><h1 style="margin:0">SIMOS</h1><div class="m">Sistem Informasi Manajemen OSIS<br>SMAI Cikal Harapan 1 BSD</div><div class="c"><label for="lu">Username</label><input id="lu" autocapitalize="none" autocomplete="username"><label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password"><div class="err" id="er"></div>'+btn('Masuk','login')+'</div>'+(cloudError?'<p class="err">'+esc(cloudError)+'</p>':'')+(db&&db.cloud?'<p class="m">Akun Firebase belum tersedia? Hubungi admin BPH.</p>':'<p class="m">Akun awal: <b>admin</b> / <b>admin123</b></p>')+'<p class="m">Lupa password? Hubungi Ketua atau Sekretaris OSIS.</p><div class="m">powered by fel</div></div>'}
-async function login(){const u=$('#lu').value.trim().toLowerCase().replace(/^@/,''),p=$('#lp').value;if(db&&db.cloud){try{await db.login(u,p)}catch(e){const code=e&&e.code||'';const messages={'auth/invalid-credential':'Email atau password akun Firebase salah.','auth/invalid-login-credentials':'Email atau password akun Firebase salah.','auth/user-not-found':'Akun Firebase admin belum ditemukan.','auth/wrong-password':'Password akun Firebase salah.','auth/unauthorized-domain':'Domain situs belum diizinkan di Firebase Authentication.','auth/network-request-failed':'Tidak dapat terhubung ke Firebase. Periksa internet.'};err((messages[code]||'Login Firebase gagal.')+(code?' ('+code+')':''))}return}const a=S.accounts.find(x=>x.id===u);if(!a||a.hash!==await hs(u,p)){err('Username atau password salah.');return}
- me=a;try{sessionStorage.setItem('simosu',u)}catch(e){}authShown=0;tab='home';render()}
+let authMode='login';
+function authView(mode='login'){authMode=mode;authShown=1;
+ if(mode==='signup'){
+  $('#app').innerHTML='<div class="auth"><div class="logo">SM</div><h1 style="margin:0">Buat akun SIMOS</h1><p class="m">Daftar dengan username dan password. Akun baru menjadi Anggota.</p><div class="c"><label for="sn">Nama</label><input id="sn" autocomplete="name"><label for="su">Username (min. 3 karakter)</label><input id="su" autocapitalize="none" autocomplete="username"><label for="sp">Password (min. 8 karakter)</label><input id="sp" type="password" autocomplete="new-password">'+(db&&db.cloud?'<label for="sa">Kode aktivasi admin (hanya untuk admin pertama)</label><input id="sa" type="password" autocomplete="off">':'')+'<div class="err" id="er"></div>'+btn('Daftar','signup')+btn('Kembali ke login','authlogin','','s')+'</div><div class="m">Jangan gunakan password yang dipakai untuk akun pribadi lain.</div></div>';return
+ }
+ $('#app').innerHTML='<div class="auth"><div class="logo">SM</div><h1 style="margin:0">SIMOS</h1><div class="m">Sistem Informasi Manajemen OSIS<br>SMAI Cikal Harapan 1 BSD</div><div class="c"><label for="lu">Username</label><input id="lu" autocapitalize="none" autocomplete="username"><label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password"><div class="err" id="er"></div>'+btn('Masuk','login')+btn('Buat akun baru','authsignup','','s')+'</div>'+(cloudError?'<p class="err">'+esc(cloudError)+'</p>':'')+(!db||!db.cloud?'<p class="m">Mode lokal: data dan akun hanya tersimpan di perangkat ini. Sinkronisasi online belum disiapkan.</p><p class="m">Akun lokal awal: <b>admin</b> / <b>admin123</b></p>':'')+'<div class="m">powered by fel</div></div>'}
+async function login(){const u=$('#lu').value.trim().toLowerCase().replace(/^@/,''),p=$('#lp').value;if(db&&db.cloud){try{me=await db.login(u,p)}catch(e){err(e.message||'Login gagal. Periksa username dan password.');return}}else{const a=S.accounts.find(x=>x.id===u);if(!a||a.hash!==await hs(u,p)){err('Username atau password salah.');return}me=a;try{sessionStorage.setItem('simosu',u)}catch(e){}}
+ authShown=0;authMode='login';tab='home';render()}
+async function signup(){const name=$('#sn').value.trim(),username=$('#su').value.trim().toLowerCase().replace(/^@/,''),password=$('#sp').value,adminCode=$('#sa')?.value||'';
+ if(!name||!/^[a-z0-9._-]{3,24}$/.test(username)||password.length<8){err('Isi nama, username 3–24 karakter (huruf/angka/._-), dan password minimal 8 karakter.');return}
+ try{me=await db.register({name,username,password,adminCode});authShown=0;authMode='login';tab='home';render()}catch(e){err(e.message||'Pendaftaran gagal. Coba lagi.')}}
 function pwForm(f){md('<h3>'+(f?'Buat password baru':'Ganti password')+'</h3><p class="m">'+(f?'Demi keamanan, ganti password bawaan sebelum melanjutkan.':'')+'</p><label>Password baru (min. 8 karakter)</label><input id="np" type="password"><div class="err" id="er"></div>'+btn('Simpan','pws',f?'1':'')+(f?'':btn('Batal','cl','','s')))}
 async function pws(){const p=$('#np').value;if(p.length<8){err('Minimal 8 karakter.');return}
  try{if(db&&db.cloud){await db.changePassword(p);me={...me,mustChange:false}}else{const h=await hs(me.id,p);if(h===me.hash){err('Pakai password yang berbeda.');return}await db.doc('accounts/'+me.id).update({hash:h,mustChange:false});me={...me,hash:h,mustChange:false}}cl();render()}catch(e){err('Gagal menyimpan password. Login ulang jika sesi sudah kedaluwarsa.')}}
@@ -157,7 +165,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]')
  try{
  if(a==='tab'){tab=v;sub=0;fl='Semua';ev='';render();window.scrollTo(0,0)}else if(a==='go'){tab=v;sub=0;fl='Semua';render();window.scrollTo(0,0)}
  else if(a==='sub'){sub=+v;render()}else if(a==='dv'){dv=v;render()}else if(a==='fl'){fl=v;render()}else if(a==='ev'){ev=v;render()}
- else if(a==='login')login();else if(a==='out'){if(db&&db.cloud)await db.logout();me=null;authShown=0;try{sessionStorage.removeItem('simosu')}catch(x){}render()}
+ else if(a==='login')login();else if(a==='signup')signup();else if(a==='authsignup')authView('signup');else if(a==='authlogin')authView('login');else if(a==='out'){if(db&&db.cloud)await db.logout();me=null;authShown=0;try{sessionStorage.removeItem('simosu')}catch(x){}render()}
  else if(a==='pw')pwForm(0);else if(a==='pws')pws();else if(a==='cl')cl();
  else if(a==='add'){const[k,x,y]=v.split('|');form(k,'',k==='tx'?{type:x,eid:y,date:td(),cat:x==='Masuk'?'Donasi':'Konsumsi'}:k==='dok'?{eid:y,tgl:td()}:k==='proker'?{divisi:dv,status:'Direncanakan'}:{})}
  else if(a==='ed'){const[k,id]=v.split(':');form(k,id)}else if(a==='sv')save(v)
@@ -186,6 +194,11 @@ function localDb(){
  const write=v=>localStorage.setItem(key,JSON.stringify(v));
  const notify=()=>window.dispatchEvent(new Event('simos-storage'));
  return{local:true,
+  register:async({name,username,password})=>{
+   if(Object.keys(read().accounts||{}).some(x=>x===username))throw new Error('Username sudah dipakai.');
+   const data={id:username,name,jabatan:'Anggota',role:'anggota',divisi:'',hash:await hs(username,password),mustChange:false};
+   const v=read();v.accounts||(v.accounts={});v.accounts[username]=data;write(v);notify();try{sessionStorage.setItem('simosu',username)}catch(e){}return data
+  },
   collection(name){return{onSnapshot(cb){const listen=()=>cb({metadata:{fromCache:false},docs:Object.entries(read()[name]||{}).map(([id,data])=>({id,data:()=>data}))});listen();window.addEventListener('simos-storage',listen);return()=>window.removeEventListener('simos-storage',listen)}}},
   doc(path){const[i,id]=path.split('/');return{
    set:async data=>{const v=read();v[i]||(v[i]={});v[i][id]=data;write(v);notify()},
@@ -194,83 +207,51 @@ function localDb(){
   }}
  };
 }
-function firebaseDb(config){
- if(!window.firebase||!config||!config.apiKey||!config.projectId)return null;
- const app=firebase.initializeApp(config,'simos');
- const auth=app.auth(),store=app.firestore();
- const emailFor=u=>'user-'+btoa(u).replace(/=+$/,'')+'@simos.invalid';
- return{cloud:true,auth,store,
-  login:async(u,p)=>{
-   const candidates=[];
-   if(u.includes('@'))candidates.push(u);
-   else{
-    candidates.push(emailFor(u));
-    candidates.push(u+'@simos.invalid');
-    candidates.push(u+'@'+(auth.config?.authDomain||config.authDomain));
-   }
-   let lastError;
-   for(const email of [...new Set(candidates)]){
-    try{return await auth.signInWithEmailAndPassword(email,p)}catch(e){lastError=e}
-   }
-   throw lastError;
-  },
-  logout:()=>auth.signOut(),
-  changePassword:async p=>{if(!auth.currentUser)throw new Error('Tidak ada sesi aktif.');await auth.currentUser.updatePassword(p);await store.collection('accounts').doc(auth.currentUser.uid).update({mustChange:false})},
-  onAuthStateChanged:cb=>auth.onAuthStateChanged(cb),
-  collection:name=>store.collection(name),
-  doc:path=>store.doc(path),
-  createAccount:async(profile,password)=>{
-   const exists=await store.collection('accounts').where('username','==',profile.username).limit(1).get();
-   if(!exists.empty)throw new Error('Username sudah dipakai.');
-   const secondary=firebase.initializeApp(config,'simos-create-'+Date.now());
-   const secondAuth=secondary.auth();
-   let user;
-   try{
-    const credential=await secondAuth.createUserWithEmailAndPassword(emailFor(profile.username),password);
-    user=credential.user;
-    await store.collection('accounts').doc(user.uid).set(profile);
-   }catch(e){if(user)await user.delete().catch(()=>{});throw e}
-   finally{await secondAuth.signOut().catch(()=>{});await secondary.delete().catch(()=>{})}
-  }
+function apiDb(baseUrl){
+ if(!baseUrl)return null;
+ const base=baseUrl.replace(/\/+$/,''),tokenKey='simos-api-token';
+ let token=localStorage.getItem(tokenKey)||'',stateListener=()=>{};
+ const request=async(path,options={})=>{
+  const headers={'Content-Type':'application/json',...(options.headers||{})};
+  if(token)headers.Authorization='Bearer '+token;
+  const response=await fetch(base+path,{...options,headers});
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(body.error||'Permintaan gagal ('+response.status+').');
+  return body
  };
-}
-let cloudStops=[];
-function stopCloudListeners(){cloudStops.forEach(stop=>stop());cloudStops=[]}
-async function loadCloudUser(user){
- stopCloudListeners();ready=0;
- try{
-  const snap=await db.store.collection('accounts').doc(user.uid).get();
-  if(!snap.exists)throw new Error('Akun belum disiapkan oleh admin BPH.');
-  me={id:snap.data().username,authUid:user.uid,...snap.data()};
-  S.accounts=adm()?[me]:[];
-  Object.keys(S).filter(k=>k!=='accounts').forEach(k=>cloudStops.push(db.collection(k).onSnapshot(s=>{
-   S[k]=s.docs.map(d=>({id:d.id,...d.data()}));ready=1;render()
-  },e=>{console.error('Firestore '+k,e);cloudError='Tidak dapat menyinkronkan '+k+'. Periksa aturan Firebase.';render()})));
-  if(adm())cloudStops.push(db.collection('accounts').onSnapshot(s=>{
-   S.accounts=s.docs.map(d=>({id:d.data().username,authUid:d.id,...d.data()}));ready=1;render()
-  },e=>{console.error('Firestore accounts',e);cloudError='Tidak dapat memuat akun. Periksa aturan Firebase.';render()}));
-  ready=1;cloudError='';authShown=0;render()
- }catch(e){
-  console.error('Firebase account profile',e);await db.logout();cloudError='Akun belum terdaftar di database SIMOS. Hubungi admin BPH.';ready=1;me=null;render()
+ const docsSnapshot=rows=>({metadata:{fromCache:false},docs:rows.map(x=>({id:x.id,data:()=>x}))});
+ return{cloud:true,api:true,
+  request,
+  async login(username,password){const r=await request('/api/login',{method:'POST',body:JSON.stringify({username,password})});token=r.token;localStorage.setItem(tokenKey,token);stateListener(r.account);return r.account},
+  async register(data){const r=await request('/api/register',{method:'POST',body:JSON.stringify(data)});token=r.token;localStorage.setItem(tokenKey,token);stateListener(r.account);return r.account},
+  async logout(){token='';localStorage.removeItem(tokenKey);stateListener(null)},
+  async changePassword(password){await request('/api/password',{method:'POST',body:JSON.stringify({password})})},
+  onAuthStateChanged(cb){stateListener=cb;(async()=>{if(!token){cb(null);return}try{const r=await request('/api/me');cb(r.account)}catch(e){token='';localStorage.removeItem(tokenKey);cb(null);cloudError='Sesi login berakhir. Silakan masuk kembali.';render()}})()},
+  collection(name){return{onSnapshot(cb,error){let stopped=false,last='';
+   const poll=async()=>{if(stopped)return;try{const r=await request(name==='accounts'?'/api/accounts':'/api/data/'+encodeURIComponent(name));const next=JSON.stringify(r.items);if(next!==last){last=next;cb(docsSnapshot(r.items))}}catch(e){if(error)error(e);else console.error(e)}};
+   poll();const timer=setInterval(poll,2500);return()=>{stopped=true;clearInterval(timer)}
+  }}},
+  doc(path){const parts=path.split('/'),collection=encodeURIComponent(parts[0]),id=encodeURIComponent(parts[1]||'');const url='/api/data/'+collection+'/'+id;return{
+   set:data=>request(url,{method:'PUT',body:JSON.stringify(data)}),
+   update:data=>request(url,{method:'PATCH',body:JSON.stringify(data)}),
+   delete:()=>request(url,{method:'DELETE'})
+  }},
+  async createAccount(profile,password){return request('/api/accounts',{method:'POST',body:JSON.stringify({...profile,password})})}
  }
 }
 let cloudError='';
-function loadScript(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Firebase SDK gagal dimuat.'));document.head.appendChild(s)})}
+let apiStops=[];
+function stopApiSubscriptions(){apiStops.forEach(stop=>stop());apiStops=[]}
 async function init(){
- try{if(window.claude&&typeof claude.use==='function')db=await claude.use('db')}catch(e){db=null}
- if(!db){
-  const config=window.SIMOS_FIREBASE_CONFIG||{},configured=Object.values(config).some(Boolean);
-  if(configured){
-   if(!config.apiKey||!config.authDomain||!config.projectId||!config.appId){$('#app').innerHTML='<div class="auth"><h2>Konfigurasi Firebase belum lengkap</h2><p class="m">Lengkapi apiKey, authDomain, projectId, dan appId di firebase-config.js.</p></div>';return}
-   try{for(const src of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'])await loadScript('https://www.gstatic.com/firebasejs/10.12.2/'+src);db=firebaseDb(config)}
-   catch(e){console.error(e);$('#app').innerHTML='<div class="auth"><h2>Firebase tidak dapat dimuat</h2><p class="m">Periksa koneksi internet dan konfigurasi, lalu muat ulang aplikasi.</p></div>';return}
-  }else db=localDb()
- }
+ db=apiDb(window.SIMOS_API_URL)||localDb();
  if(db.cloud){
-  db.onAuthStateChanged(user=>{
-   if(user)loadCloudUser(user);
-   else{stopCloudListeners();me=null;S.accounts=[];ready=1;authShown=0;render()}
-  },e=>{console.error('Firebase Authentication',e);cloudError='Tidak dapat terhubung ke Firebase.';ready=1;render()});
+  db.onAuthStateChanged(account=>{
+   stopApiSubscriptions();
+   me=account;ready=1;authShown=0;
+   if(account){tab='home';Object.keys(S).filter(k=>k!=='accounts').forEach(k=>apiStops.push(db.collection(k).onSnapshot(s=>{S[k]=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{console.error(e);cloudError=e.message;render()})));if(adm())apiStops.push(db.collection('accounts').onSnapshot(s=>{S.accounts=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{cloudError=e.message;render()}))}
+   else{S.accounts=[];Object.keys(S).forEach(k=>S[k]=[])}
+   render()
+  });
   return
  }
  let storedDb='{}';
