@@ -1,5 +1,13 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8"><title>SIMOS · OSIS SMAI Cikal Harapan 1 BSD</title>
+<meta name="theme-color" content="#007AFF">
+<meta name="application-name" content="SIMOS">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="SIMOS">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="manifest" href="./manifest.json">
 <meta name="claude:search" content="SIMOS adalah sistem informasi manajemen OSIS SMAI Cikal Harapan 1 BSD. Pengurus BPH login untuk mencatat kas dan tagihan anggota, event, proposal dan notulen, program kerja per divisi dengan pengingat H-7, rapat dan daftar hadir, tugas, inventaris, dan laporan. Tampilan bergaya aplikasi iOS.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -121,14 +129,20 @@ V.lap=()=>card('Unduh (CSV, bisa dibuka di Excel)',row('Kas dan transaksi','Semu
 V.log=()=>card('Aktivitas terbaru',[...S.log].sort((a,b)=>b.t-a.t).slice(0,60).map(l=>row(l.u+' · '+l.a,l.w+' · '+new Date(l.t).toLocaleString('id-ID'))).join('')||em('Belum ada perubahan.'));
 V.set=()=>card('Akun',row(me.name,me.jabatan)+'<div class="r" data-a="pw"><div>Ganti password</div><span class="m">›</span></div><div class="r" data-a="out"><div style="color:var(--bad)">Keluar</div></div>')+
  (adm()?card('Divisi',lst('divisi',S.divisi)+btn('+ Tambah divisi','add','divisi')+'<div class="m" style="margin-bottom:10px">Divisi baru langsung jadi pilihan di Anggota dan punya tab sendiri di Program Kerja.</div>')+card('Akun anggota',S.accounts.map(a=>row(a.name,a.jabatan+' · @'+a.id)).join('')+btn('+ Buat akun anggota','akun')):'')+
- card('Sinkronisasi',row('Tersambung ke semua akun','Perubahan di satu akun langsung tampil di akun lain',ch('Aktif','ok')));
+ card(db&&db.local?'Penyimpanan':'Sinkronisasi',row(db&&db.local?'Disimpan di browser ini':'Tersambung ke semua akun',db&&db.local?'Data tidak otomatis sinkron antar perangkat':'Perubahan di satu akun langsung tampil di akun lain',ch(db&&db.local?'Lokal':'Aktif',db&&db.local?'bl':'ok')));
 function render(){if(!ready)return;if(!me){if(!authShown)authView();return}
  const y=window.scrollY,ex=!NAV.some(n=>n[0]===tab);
  $('#app').innerHTML='<div class="top"><span class="ch bl pill">Hi, '+esc(me.jabatan)+': '+esc(me.name)+'</span>'+(adm()||1?'<button class="ch gy" style="border:0;min-height:40px;padding:8px 14px" data-a="go" data-v="set">Pengaturan</button>':'')+'</div>'+(ex?'<div class="m" style="color:var(--pri);margin-top:8px;min-height:36px" data-a="tab" data-v="home">‹ Beranda</div>':'')+'<h1>'+TT[tab]+'</h1><div class="sub">SIMOS · OSIS SMAI Cikal Harapan 1 BSD</div>'+V[tab]()+'<div class="wm">powered by fel</div><nav><div>'+NAV.map(([k,l])=>'<button class="'+(tab===k?'on':'')+'" data-a="tab" data-v="'+k+'">'+sv(IC[k])+l+'</button>').join('')+'</div></nav>';
  window.scrollTo(0,y);if(me.mustChange&&$('#md').hidden)pwForm(1)}
 /* auth */
-const hs=async(u,p)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('simos|'+u+'|'+p)))].map(x=>x.toString(16).padStart(2,'0')).join('');
-function authView(){authShown=1;$('#app').innerHTML='<div class="auth"><div class="logo">SM</div><h1 style="margin:0">SIMOS</h1><div class="m">Sistem Informasi Manajemen OSIS<br>SMAI Cikal Harapan 1 BSD</div><div class="c"><label for="lu">Username</label><input id="lu" autocapitalize="none" autocomplete="username"><label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password"><div class="err" id="er"></div>'+btn('Masuk','login')+'</div><p class="m">Lupa password? Hubungi Ketua atau Sekretaris OSIS.</p><div class="m">powered by fel</div></div>'}
+const hs=async(u,p)=>{
+ const text='simos|'+u+'|'+p;
+ if(window.crypto&&crypto.subtle){try{return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){}}
+ let h=2166136261;
+ for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}
+ return ('fallback-'+(h>>>0).toString(16)).padStart(16,'0');
+};
+function authView(){authShown=1;$('#app').innerHTML='<div class="auth"><div class="logo">SM</div><h1 style="margin:0">SIMOS</h1><div class="m">Sistem Informasi Manajemen OSIS<br>SMAI Cikal Harapan 1 BSD</div><div class="c"><label for="lu">Username</label><input id="lu" autocapitalize="none" autocomplete="username"><label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password"><div class="err" id="er"></div>'+btn('Masuk','login')+'</div><p class="m">Akun awal: <b>admin</b> / <b>admin123</b></p><p class="m">Lupa password? Hubungi Ketua atau Sekretaris OSIS.</p><div class="m">powered by fel</div></div>'}
 async function login(){const u=$('#lu').value.trim().toLowerCase().replace(/^@/,''),a=S.accounts.find(x=>x.id===u);if(!a||a.hash!==await hs(u,$('#lp').value)){err('Username atau password salah.');return}
  me=a;try{sessionStorage.setItem('simosu',u)}catch(e){}authShown=0;tab='home';render()}
 function pwForm(f){md('<h3>'+(f?'Buat password baru':'Ganti password')+'</h3><p class="m">'+(f?'Demi keamanan, ganti password bawaan sebelum melanjutkan.':'')+'</p><label>Password baru (min. 8 karakter)</label><input id="np" type="password"><div class="err" id="er"></div>'+btn('Simpan','pws',f?'1':'')+(f?'':btn('Batal','cl','','s')))}
@@ -163,9 +177,32 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]')
   if(!n||!/^[a-z0-9._-]{3,}$/.test(u)||p.length<8){err('Lengkapi data (password min. 8 karakter).');return}if(S.accounts.some(x=>x.id===u)){err('Username sudah dipakai.');return}
   await db.doc('accounts/'+u).set({name:n,jabatan:'Anggota',role:'anggota',divisi:$('#f_ad').value,hash:await hs(u,p),mustChange:true});lg('tambah','Akun: '+n);cl()}
  }catch(x){console.error(x);err('Terjadi kesalahan. Coba lagi.')}});
-async function init(){db=await claude.use('db');
- if(!db){$('#app').innerHTML='<div class="auth"><h2>Tidak bisa dibuka</h2><p class="m">Buka lewat akun Claude yang sudah diundang oleh pengurus OSIS.</p></div>';return}
+function localDb(){
+ const key='simos-db';
+ const read=()=>{try{return JSON.parse(localStorage.getItem(key)||'{}')}catch(e){return{}}};
+ const write=v=>localStorage.setItem(key,JSON.stringify(v));
+ const notify=()=>window.dispatchEvent(new Event('simos-storage'));
+ return{local:true,
+  collection(name){return{onSnapshot(cb){const listen=()=>cb({metadata:{fromCache:false},docs:Object.entries(read()[name]||{}).map(([id,data])=>({id,data:()=>data}))});listen();window.addEventListener('simos-storage',listen);return()=>window.removeEventListener('simos-storage',listen)}}},
+  doc(path){const[i,id]=path.split('/');return{
+   set:data=>{const v=read();v[i]||(v[i]={});v[i][id]=data;write(v);notify()},
+   update:data=>{const v=read();v[i]||(v[i]={});v[i][id]={...(v[i][id]||{}),...data};write(v);notify()},
+   delete:()=>{const v=read();if(v[i])delete v[i][id];write(v);notify()}
+  }}
+ };
+}
+async function init(){
+ try{if(window.claude&&typeof claude.use==='function')db=await claude.use('db')}catch(e){db=null}
+ if(!db)db=localDb();
+ let storedDb='{}';
+ try{storedDb=localStorage.getItem('simos-db')||'{}'}catch(e){}
+ const accounts=JSON.parse(storedDb).accounts||{};
+ if(!Object.keys(accounts).length){
+  await db.doc('accounts/admin').set({name:'Administrator',jabatan:'Pengurus BPH',role:'admin',divisi:'',hash:await hs('admin','admin123'),mustChange:false});
+  await db.doc('config/main').set({iuran:0});
+ }
  Object.keys(S).forEach(k=>db.collection(k).onSnapshot(s=>{S[k]=s.docs.map(d=>({id:d.id,...d.data()}));if(k==='accounts'&&!s.metadata.fromCache)ready=1;if(ready){clearTimeout(rt);rt=setTimeout(()=>{if(me)me=S.accounts.find(x=>x.id===me.id)||me;else try{const u=sessionStorage.getItem('simosu');me=S.accounts.find(x=>x.id===u)||null}catch(x){}render()},60)}},x=>console.error(k,x)));
  setTimeout(()=>{if(!ready){ready=1;render()}},10000)}
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
 init();
 </script></body></html>

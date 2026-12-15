@@ -1,0 +1,19 @@
+{
+  "name": "SIMOS - Sistem Informasi Manajemen OSIS",
+  "short_name": "SIMOS",
+  "description": "Sistem Informasi Manajemen OSIS SMAI Cikal Harapan 1 BSD",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F2F2F7",
+  "theme_color": "#007AFF",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
