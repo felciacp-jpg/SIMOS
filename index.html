@@ -128,7 +128,7 @@ V.inv=()=>(adm()?btn('+ Tambah barang','add','inv'):'')+card('Barang',lst('inv',
 V.lap=()=>card('Unduh (CSV, bisa dibuka di Excel)',row('Kas dan transaksi','Semua pemasukan dan pengeluaran',btn('Unduh','csv','tx','h'))+row('Program kerja','Tanggal dan status',btn('Unduh','csv','proker','h'))+row('Kehadiran rapat','Rekap per rapat',btn('Unduh','csv','hadir','h'))+row('Inventaris','Daftar barang',btn('Unduh','csv','inv','h')));
 V.log=()=>card('Aktivitas terbaru',[...S.log].sort((a,b)=>b.t-a.t).slice(0,60).map(l=>row(l.u+' · '+l.a,l.w+' · '+new Date(l.t).toLocaleString('id-ID'))).join('')||em('Belum ada perubahan.'));
 V.set=()=>card('Akun',row(me.name,me.jabatan)+'<div class="r" data-a="pw"><div>Ganti password</div><span class="m">›</span></div><div class="r" data-a="out"><div style="color:var(--bad)">Keluar</div></div>')+
- (adm()?card('Divisi',lst('divisi',S.divisi)+btn('+ Tambah divisi','add','divisi')+'<div class="m" style="margin-bottom:10px">Divisi baru langsung jadi pilihan di Anggota dan punya tab sendiri di Program Kerja.</div>')+card('Akun anggota',S.accounts.map(a=>row(a.name,a.jabatan+' · @'+a.id)).join('')+btn('+ Buat akun anggota','akun')):'')+
+ (adm()?card('Divisi',lst('divisi',S.divisi)+btn('+ Tambah divisi','add','divisi')+'<div class="m" style="margin-bottom:10px">Divisi baru langsung jadi pilihan di Anggota dan punya tab sendiri di Program Kerja.</div>')+card('Manajemen akun',S.accounts.map(a=>row(a.name,a.jabatan+' · '+(a.role==='admin'?'Admin BPH':'Anggota')+' · @'+a.id)).join('')+btn('+ Buat akun','akun')):'')+
  card(db&&db.local?'Penyimpanan':'Sinkronisasi',row(db&&db.local?'Disimpan di browser ini':'Tersambung ke semua akun',db&&db.local?'Data tidak otomatis sinkron antar perangkat':'Perubahan di satu akun langsung tampil di akun lain',ch(db&&db.local?'Lokal':'Aktif',db&&db.local?'bl':'ok')));
 function render(){if(!ready)return;if(!me){if(!authShown)authView();return}
  const y=window.scrollY,ex=!NAV.some(n=>n[0]===tab);
@@ -172,10 +172,10 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]')
   if(v==='proker')dl(n,[['Proker','Divisi','Tanggal','PJ','Status'],...S.proker.map(x=>[x.nama,nm('divisi',x.divisi),x.tgl,nm('anggota',x.pj),x.status])]);
   if(v==='hadir')dl(n,[['Rapat','Tanggal','Anggota','Status'],...S.rapat.flatMap(r=>S.anggota.map(a=>[r.judul,r.tgl,a.nama,(r.hadir||{})[a.id]||'-']))]);
   if(v==='inv')dl(n,[['Barang','Jumlah','Kondisi','Dipinjam oleh'],...S.inv.map(x=>[x.nama,x.jml,x.kondisi,x.pinjam])])}
- else if(a==='akun'){md('<h3>Buat akun anggota</h3><label>Nama</label><input id="an"><label>Username</label><input id="au" autocapitalize="none"><label>Password awal (min. 8 karakter)</label><input id="ap"><label>Divisi</label>'+inp('ad','s:divisi','')+'<div class="err" id="er"></div>'+btn('Simpan','akunsv')+btn('Batal','cl','','s'))}
- else if(a==='akunsv'){const u=$('#au').value.trim().toLowerCase().replace(/^@/,''),n=$('#an').value.trim(),p=$('#ap').value;
+ else if(a==='akun'){if(!adm())throw new Error('Hanya admin BPH yang dapat membuat akun.');md('<h3>Buat akun</h3><label>Nama</label><input id="an"><label>Username</label><input id="au" autocapitalize="none"><label>Password awal (min. 8 karakter)</label><input id="ap"><label>Jabatan</label><select id="aj"><option>Ketua OSIS</option><option>Wakil Ketua OSIS</option><option>Sekretaris OSIS</option><option>Bendahara OSIS</option><option>Pengurus BPH</option><option>Anggota</option></select><label>Hak akses</label><select id="ar"><option value="anggota">Anggota</option><option value="admin">Admin BPH (dapat mengelola akun dan data)</option></select><label>Divisi (untuk anggota)</label>'+inp('ad','s:divisi','')+'<div class="err" id="er"></div>'+btn('Simpan','akunsv')+btn('Batal','cl','','s'))}
+ else if(a==='akunsv'){if(!adm())throw new Error('Hanya admin BPH yang dapat membuat akun.');const u=$('#au').value.trim().toLowerCase().replace(/^@/,''),n=$('#an').value.trim(),p=$('#ap').value,role=$('#ar').value,jabatan=$('#aj').value;
   if(!n||!/^[a-z0-9._-]{3,}$/.test(u)||p.length<8){err('Lengkapi data (password min. 8 karakter).');return}if(S.accounts.some(x=>x.id===u)){err('Username sudah dipakai.');return}
-  await db.doc('accounts/'+u).set({name:n,jabatan:'Anggota',role:'anggota',divisi:$('#f_ad').value,hash:await hs(u,p),mustChange:true});lg('tambah','Akun: '+n);cl()}
+  await db.doc('accounts/'+u).set({name:n,jabatan:role==='admin'?jabatan:'Anggota',role,divisi:role==='admin'?'':$('#f_ad').value,hash:await hs(u,p),mustChange:true});lg('tambah',(role==='admin'?'Admin BPH: ':'Akun anggota: ')+n);cl()}
  }catch(x){console.error(x);err('Terjadi kesalahan. Coba lagi.')}});
 function localDb(){
  const key='simos-db';
@@ -185,9 +185,9 @@ function localDb(){
  return{local:true,
   collection(name){return{onSnapshot(cb){const listen=()=>cb({metadata:{fromCache:false},docs:Object.entries(read()[name]||{}).map(([id,data])=>({id,data:()=>data}))});listen();window.addEventListener('simos-storage',listen);return()=>window.removeEventListener('simos-storage',listen)}}},
   doc(path){const[i,id]=path.split('/');return{
-   set:data=>{const v=read();v[i]||(v[i]={});v[i][id]=data;write(v);notify()},
-   update:data=>{const v=read();v[i]||(v[i]={});v[i][id]={...(v[i][id]||{}),...data};write(v);notify()},
-   delete:()=>{const v=read();if(v[i])delete v[i][id];write(v);notify()}
+   set:async data=>{const v=read();v[i]||(v[i]={});v[i][id]=data;write(v);notify()},
+   update:async data=>{const v=read();v[i]||(v[i]={});v[i][id]={...(v[i][id]||{}),...data};write(v);notify()},
+   delete:async()=>{const v=read();if(v[i])delete v[i][id];write(v);notify()}
   }}
  };
 }
